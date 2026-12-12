@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EXTRAVANCE Wi-Fi — Connect. Pay. Browse.</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-mark">E</div>
+      <div>
+        <div class="brand-company">EXTRAVANCE NETWORK LIMITED</div>
+        <div class="brand-product">EXTRAVANCE <span>Wi-Fi</span></div>
+      </div>
+    </div>
+    <div class="tagline">CONNECT. PAY. BROWSE.</div>
+  </header>
+
+  <main>
+    <!-- Welcome -->
+    <section class="hero">
+      <h1>Welcome to <span class="accent">EXTRAVANCE Wi-Fi</span></h1>
+      <p>Choose a package below, pay with M-Pesa, and get connected in seconds.</p>
+      <div class="demo-badge">DEMO MODE — no real payments are processed</div>
+    </section>
+
+    <!-- Packages -->
+    <section id="packages-section">
+      <h2 class="section-title">Internet Packages</h2>
+      <div id="packages-grid" class="packages-grid">
+        <div class="loading">Loading packages…</div>
+      </div>
+    </section>
+
+    <!-- Session panel (shown after login) -->
+    <section id="session-section" class="hidden">
+      <div class="session-card">
+        <div class="session-title">You are connected (Simulated)</div>
+        <div class="session-row"><span>Session ID</span><code id="sess-id">—</code></div>
+        <div class="session-row"><span>Package</span><strong id="sess-pkg">—</strong></div>
+        <div class="session-row"><span>Expires at</span><strong id="sess-exp">—</strong></div>
+        <div class="countdown-label">Remaining time</div>
+        <div class="countdown" id="countdown">--:--:--</div>
+        <p class="session-note" id="sess-note">
+          Simulated router access. This demo does NOT grant real internet access.
+        </p>
+        <button class="btn-secondary" id="btn-disconnect">End Session</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Payment modal -->
+  <div id="payment-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button class="modal-close" id="btn-close-payment" aria-label="Close">✕</button>
+      <h2>Complete Payment</h2>
+      <div class="summary">
+        <div class="summary-row"><span>Package</span><strong id="pay-pkg">—</strong></div>
+        <div class="summary-row"><span>Duration</span><strong id="pay-dur">—</strong></div>
+        <div class="summary-row highlight"><span>Amount</span><strong id="pay-amt">—</strong></div>
+      </div>
+      <label for="phone-input">M-Pesa Phone Number</label>
+      <input id="phone-input" type="tel" placeholder="07XX XXX XXX" autocomplete="tel" />
+      <div class="error" id="pay-error"></div>
+
+      <button class="btn-primary" id="btn-pay-now">Pay Now</button>
+
+      <div id="stk-block" class="hidden">
+        <div class="stk-card">
+          <div class="stk-title">🔔 Simulated M-Pesa Prompt</div>
+          <p id="stk-message">—</p>
+          <div class="stk-actions">
+            <button class="btn-success" id="btn-confirm">I Have Paid</button>
+            <button class="btn-danger" id="btn-cancel">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pay-status" class="status hidden"></div>
+      <div class="demo-footnote">Simulated STK Push only. No real money will be moved.</div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div>© EXTRAVANCE NETWORK LIMITED</div>
+    <div>EXTRAVANCE Wi-Fi — CONNECT. PAY. BROWSE.</div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+  </html>
