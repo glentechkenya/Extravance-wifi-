@@ -8,7 +8,7 @@ const { makeLimiter } = require('../middleware/authentication');
 
 const router = express.Router();
 const payService = getPaymentService();
-const payLimiter = makeLimiter(60_000, 20); // 20 requests/min per IP
+const payLimiter = makeLimiter(60_000, 20); // 20 requests per minute per IP
 
 // Kenyan mobile validation: 2547XXXXXXXX or 07XXXXXXXX or 01XXXXXXXX
 function normalisePhone(input) {
@@ -20,25 +20,46 @@ function normalisePhone(input) {
   return null;
 }
 
-// POST /api/payment/initiate
+// ---------------------------------------------------------------------------
+// GET /api/payment/packages — public list of active packages
+// ---------------------------------------------------------------------------
+router.get('/packages', (req, res) => {
+  try {
+    res.json({ packages: helpers.listActivePackages() });
+  } catch (err) {
+    console.error('[payment/packages]', err);
+    res.status(500).json({ error: 'Failed to load packages.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/payment/initiate — start a (demo) STK Push
+// ---------------------------------------------------------------------------
 router.post('/initiate', payLimiter, async (req, res) => {
   try {
     const { packageId, phone } = req.body || {};
     const normalised = normalisePhone(phone);
     if (!normalised) {
-      return res.status(400).json({ error: 'Enter a valid Kenyan number, e.g. 0712345678.' });
+      return res.status(400).json({
+        error: 'Enter a valid Kenyan number, e.g. 0712345678.',
+      });
     }
     const pkg = helpers.getPackage(Number(packageId));
     if (!pkg || !pkg.active) {
       return res.status(400).json({ error: 'Invalid or inactive package.' });
     }
 
-    const reference = 'EXT-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    const reference =
+      'EXT-' +
+      Date.now() +
+      '-' +
+      crypto.randomBytes(3).toString('hex').toUpperCase();
     const now = new Date().toISOString();
 
     const db = connect();
     db.prepare(
-      `INSERT INTO transactions (reference, phone, package_id, amount, status, provider, created_at, updated_at)
+      `INSERT INTO transactions
+        (reference, phone, package_id, amount, status, provider, created_at, updated_at)
        VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)`
     ).run(reference, normalised, pkg.id, pkg.price, payService.provider, now, now);
 
@@ -66,7 +87,12 @@ router.post('/initiate', payLimiter, async (req, res) => {
       providerRef: result.providerRef,
       message: result.message,
       demoMode: payService.provider === 'demo',
-      package: { id: pkg.id, name: pkg.name, price: pkg.price, durationMinutes: pkg.duration_minutes },
+      package: {
+        id: pkg.id,
+        name: pkg.name,
+        price: pkg.price,
+        durationMinutes: pkg.duration_minutes,
+      },
     });
   } catch (err) {
     console.error('[payment/initiate]', err);
@@ -74,17 +100,23 @@ router.post('/initiate', payLimiter, async (req, res) => {
   }
 });
 
-// POST /api/payment/confirm  (demo only: customer taps "I have paid")
+// ---------------------------------------------------------------------------
+// POST /api/payment/confirm — demo only: customer taps "I Have Paid"
+// ---------------------------------------------------------------------------
 router.post('/confirm', payLimiter, async (req, res) => {
   try {
     if (payService.provider !== 'demo') {
-      return res.status(400).json({ error: 'Manual confirmation is disabled for real payments.' });
+      return res
+        .status(400)
+        .json({ error: 'Manual confirmation is disabled for real payments.' });
     }
     const { reference } = req.body || {};
     if (!reference) return res.status(400).json({ error: 'Missing reference.' });
 
     const db = connect();
-    const txn = db.prepare('SELECT * FROM transactions WHERE reference = ?').get(reference);
+    const txn = db
+      .prepare('SELECT * FROM transactions WHERE reference = ?')
+      .get(reference);
     if (!txn) return res.status(404).json({ error: 'Transaction not found.' });
     if (txn.status === 'success') {
       return res.status(409).json({ error: 'Transaction already completed.' });
@@ -98,20 +130,27 @@ router.post('/confirm', payLimiter, async (req, res) => {
       `UPDATE transactions SET status = 'success', updated_at = ? WHERE id = ?`
     ).run(new Date().toISOString(), txn.id);
 
-    res.json({ ok: true, message: '[DEMO] Payment marked successful. No real money moved.' });
+    res.json({
+      ok: true,
+      message: '[DEMO] Payment marked successful. No real money moved.',
+    });
   } catch (err) {
     console.error('[payment/confirm]', err);
     res.status(500).json({ error: 'Server error.' });
   }
 });
 
-// POST /api/payment/cancel  (demo only)
+// ---------------------------------------------------------------------------
+// POST /api/payment/cancel — demo only
+// ---------------------------------------------------------------------------
 router.post('/cancel', payLimiter, async (req, res) => {
   try {
     const { reference } = req.body || {};
     if (!reference) return res.status(400).json({ error: 'Missing reference.' });
     const db = connect();
-    const txn = db.prepare('SELECT * FROM transactions WHERE reference = ?').get(reference);
+    const txn = db
+      .prepare('SELECT * FROM transactions WHERE reference = ?')
+      .get(reference);
     if (!txn) return res.status(404).json({ error: 'Transaction not found.' });
     if (txn.status !== 'pending') {
       return res.status(409).json({ error: `Transaction is ${txn.status}.` });
