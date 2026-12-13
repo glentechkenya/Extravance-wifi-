@@ -5,8 +5,9 @@ const fs = require('fs');
 
 // ---------------------------------------------------------------------------
 // DATABASE ADAPTER
-// Default: better-sqlite3 (works on Railway, Render, Fly, VPS, local).
-// On Vercel: use the Turso adapter below instead (see README).
+// Uses an env-driven path so we can point at a Render persistent disk.
+// Locally: defaults to ./data/extravance.db
+// On Render: set DB_PATH=/data/extravance.db (disk mounted at /data)
 // ---------------------------------------------------------------------------
 
 let db;
@@ -14,13 +15,19 @@ let db;
 function connect() {
   if (db) return db;
 
-  const dataDir = path.join(__dirname, '..', 'data');
-  if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+  const dbPath =
+    process.env.DB_PATH || path.join(__dirname, '..', 'data', 'extravance.db');
+  const dbDir = path.dirname(dbPath);
+
+  if (!fs.existsSync(dbDir)) {
+    fs.mkdirSync(dbDir, { recursive: true });
+  }
 
   const Database = require('better-sqlite3');
-  db = new Database(path.join(dataDir, 'extravance.db'));
+  db = new Database(dbPath);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  console.log(`[db] using ${dbPath}`);
   return db;
 }
 
@@ -31,7 +38,7 @@ function migrate() {
     CREATE TABLE IF NOT EXISTS packages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
-      price INTEGER NOT NULL,              -- in KSh
+      price INTEGER NOT NULL,
       duration_minutes INTEGER NOT NULL,
       active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -39,11 +46,11 @@ function migrate() {
 
     CREATE TABLE IF NOT EXISTS transactions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      reference TEXT NOT NULL UNIQUE,       -- unique txn ref
+      reference TEXT NOT NULL UNIQUE,
       phone TEXT NOT NULL,
       package_id INTEGER NOT NULL,
       amount INTEGER NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending', -- pending | success | failed | cancelled
+      status TEXT NOT NULL DEFAULT 'pending',
       provider TEXT NOT NULL DEFAULT 'demo',
       provider_ref TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -61,7 +68,7 @@ function migrate() {
       ip_address TEXT,
       started_at TEXT NOT NULL DEFAULT (datetime('now')),
       expires_at TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'active', -- active | expired | revoked
+      status TEXT NOT NULL DEFAULT 'active',
       FOREIGN KEY (transaction_id) REFERENCES transactions(id),
       FOREIGN KEY (package_id) REFERENCES packages(id)
     );
@@ -72,7 +79,6 @@ function migrate() {
     );
   `);
 
-  // Seed default packages only once
   const count = d.prepare('SELECT COUNT(*) as c FROM packages').get().c;
   if (count === 0) {
     const insert = d.prepare(
@@ -87,7 +93,6 @@ function migrate() {
     seed();
   }
 
-  // Seed default settings
   const defaults = [
     ['portal_url', process.env.PORTAL_URL || 'http://localhost:3000'],
     ['company_name', 'EXTRAVANCE NETWORK LIMITED'],
@@ -102,7 +107,6 @@ function migrate() {
   for (const [k, v] of defaults) setIfMissing.run(k, v);
 }
 
-// Simple helpers used across routes
 const helpers = {
   getPackage(id) {
     return connect().prepare('SELECT * FROM packages WHERE id = ?').get(id);
